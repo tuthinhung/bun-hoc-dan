@@ -53,6 +53,19 @@ h1{font-size:30px;color:#1d7a43}
 #done .btn{background:#dff5e3;margin:4px}
 .conf{position:fixed;top:-40px;font-size:30px;z-index:6;pointer-events:none;animation:fall 2.4s linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+#list h2{grid-column:1/-1;font-size:20px;color:#1d7a43;text-align:center;padding-top:6px}
+#play.two #say{min-height:30px;font-size:17px}
+#play.two #mascot{width:30px;height:30px}
+#play.two #mic{display:none}
+#play.two #piano{height:38%;min-height:130px;gap:3px}
+#play.two .w span{font-size:clamp(11px,1.7vw,22px)}
+#play.two .w.go::after{font-size:clamp(20px,3.4vw,36px)}
+#play.two .w.c4{margin-left:5px}
+#rotate{position:fixed;inset:0;background:#2e9e5b;color:#fff;z-index:4;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-size:26px;font-weight:900;text-align:center;padding:24px}
+#rotate .btn{color:#234}
+#rotate i{font-style:normal;font-size:80px;animation:tilt 1.6s infinite}
+@keyframes tilt{50%{transform:rotate(-90deg)}}
+@media(orientation:portrait) and (max-width:700px){#play.two.on #rotate{display:flex}}
 @media(max-width:480px){#bar{gap:4px;padding:6px 4px}#bar .g{gap:5px}.btn{font-size:16px;min-width:42px;padding:0 8px;height:46px;border-radius:16px}}
 @media(max-height:480px){#say{font-size:17px;min-height:34px}#mascot{width:34px;height:34px}.btn{height:40px;font-size:16px;min-width:44px;padding:0 10px}#bar{padding:4px 8px}#piano{min-height:130px}#stage{min-height:80px}}
 </style>
@@ -76,6 +89,7 @@ h1{font-size:30px;color:#1d7a43}
   <div id="say"><span id="mascot"></span><span id="text"></span></div>
   <div id="stage"><svg id="staff"></svg></div>
   <div id="piano"></div>
+  <div id="rotate"><i>📱</i>Bé xoay ngang máy<br>để đàn hai tay nhé!<button class="btn" id="r-home">🏠 Về nhà</button></div>
 </section>
 
 <div id="done"><div>
@@ -92,6 +106,7 @@ const NAMES=['Đô','Rê','Mi','Pha','Son','La','Si','Đố'];
 const COLORS=['#e53935','#fb8c00','#d4a000','#43a047','#00897b','#1e88e5','#8e24aa','#d81b60'];
 const FREQ=[261.63,293.66,329.63,349.23,392,440,493.88,523.25];
 const SEMI=[0,2,4,5,7,9,11,0];
+// Nốt tay trái (quãng thấp): số âm, -7=Đô, -4=Pha, -3=Son
 // Chuỗi bài: chữ số 1-8 là nốt, "-" sau nốt = ngân dài thêm, "|" = nghỉ lấy hơi
 const LESSONS=[
  ['🐸','Chào bạn Đô','1111|1111-'],
@@ -99,7 +114,7 @@ const LESSONS=[
  ['🥐','Bánh nóng giòn','321-|321-|1111|2222|321-'],
  ['🐑','Chú cừu nhỏ','3212333-|222-355-|32123333|22321-'],
  ['🐾','Cầu thang nhỏ','12345-5-|54321-1-|135-531-'],
- ['🌈','Khúc hát niềm vui','33455432|11233-22-|33455432|11232-11-'],
+ ['🌈','Khúc hát niềm vui','33455432|1123322-|33455432|1123211-'],
  ['⭐','Ngôi sao nhỏ','1155665-|4433221-|5544332-|5544332-|1155665-|4433221-'],
  ['🦋','Kìa con bướm vàng','1231|1231|345-|345-|565431|565431'],
  ['🪜','Leo lên bạn Đố','12345678-|87654321-|135858531-'],
@@ -113,6 +128,33 @@ const LESSONS=[
   }
   return {icon,title,notes};
 });
+const ONE=LESSONS.length;
+// [hình, tên, giai điệu tay phải, cứ mấy phách đổi nốt tay trái, nốt tay trái]
+[
+ ['🤝','Hai bạn Đô','1111|1111-',4,'CC'],
+ ['🥁','Tay trái đổi nốt','321-|321-|1111|2222|321-',4,'CCCGC'],
+ ['🐑','Chú cừu hai tay','3212333-|222-355-|32123333|22321-',4,'CCGCCCGC'],
+ ['🌈','Niềm vui hai tay','33455432|1123322-|33455432|1123211-',2,'CCGGCCCGCCGGCCGC'],
+ ['🌟','Ngôi sao hai tay','1155665-|4433221-|5544332-|5544332-|1155665-|4433221-',2,'CCFCFCGCCGCGCGCGCCFCFCGC']
+].forEach(([icon,title,s,every,bass])=>{
+  const notes=[]; let beat=0;
+  for(const ch of s){
+    if(ch==='-'){notes[notes.length-1].len++; beat++}
+    else if(ch==='|') notes[notes.length-1].gap=true;
+    else{
+      const nt={n:+ch-1,len:1};
+      if(beat%every===0&&bass[beat/every]){nt.bass={C:-7,F:-4,G:-3}[bass[beat/every]]; nt.blen=every}
+      notes.push(nt); beat++;
+    }
+  }
+  LESSONS.push({icon,title,notes,two:true});
+});
+const pc=n=>((n%7)+7)%7;
+const nameOf=n=>n===7?NAMES[7]:NAMES[pc(n)];
+const colorOf=n=>n===7?COLORS[7]:COLORS[pc(n)];
+const freqOf=n=>n<0?FREQ[pc(n)]/2:FREQ[n];
+const need=nt=>nt.bass===undefined?[nt.n]:[nt.bass,nt.n];
+const ask=nt=>nt.bass===undefined?nameOf(nt.n):`cả hai tay: ${nameOf(nt.bass)} và ${nameOf(nt.n)}`;
 
 const $=id=>document.getElementById(id);
 const mascot=`<svg viewBox="0 0 64 64" width="100%" height="100%"><path d="M32 22C30 8 18 6 10 8c1 11 10 17 22 14zM32 22C34 10 45 7 55 10c-2 10-11 15-23 12z" fill="#43a047"/><circle cx="32" cy="42" r="20" fill="#8ed16f"/><circle cx="24" cy="39" r="4" fill="#234"/><circle cx="40" cy="39" r="4" fill="#234"/><circle cx="25.5" cy="37.5" r="1.4" fill="#fff"/><circle cx="41.5" cy="37.5" r="1.4" fill="#fff"/><path d="M24 49q8 8 16 0" stroke="#234" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="18" cy="47" r="3.5" fill="#f8a" opacity=".7"/><circle cx="46" cy="47" r="3.5" fill="#f8a" opacity=".7"/></svg>`;
@@ -129,9 +171,10 @@ function home(){
   const next=LESSONS.findIndex((_,i)=>!stars[i]);
   $('list').innerHTML='';
   LESSONS.forEach((l,i)=>{
+    if(i===0||i===ONE) $('list').insertAdjacentHTML('beforeend',`<h2>${i?'🙌 Đàn hai tay':'☝️ Đàn một tay'}</h2>`);
     const b=document.createElement('button');
     b.className='card'+(i===next?' next':'');
-    b.innerHTML=`<span class="no">${i+1}</span><div class="ic">${l.icon}</div><b>${l.title}</b><div class="st">${'★'.repeat(stars[i]||0)}</div>`;
+    b.innerHTML=`<span class="no">${l.two?i-ONE+1:i+1}</span><div class="ic">${l.icon}</div><b>${l.title}</b><div class="st">${'★'.repeat(stars[i]||0)}</div>`;
     b.onclick=()=>start(i);
     $('list').appendChild(b);
   });
@@ -151,59 +194,66 @@ function tone(f,dur=.6,vol=.35){
 }
 
 /* ---------- Bàn phím ---------- */
-const keys=[];
-(function(){
-  const p=$('piano');
-  NAMES.forEach((name,i)=>{
+let keys={},builtTwo=null;
+function buildPiano(two){
+  if(builtTwo===two) return; builtTwo=two;
+  const p=$('piano'); p.innerHTML=''; keys={};
+  const lo=two?-7:0, total=8-lo;
+  for(let i=lo;i<8;i++){
     const k=document.createElement('button');
-    k.className='w'; k.dataset.n=i; k.style.setProperty('--c',COLORS[i]+'66');
-    k.innerHTML=`<span style="background:${COLORS[i]}">${name}</span>`;
+    k.className='w'+(two&&i===0?' c4':''); k.style.setProperty('--c',colorOf(i)+'66');
+    k.innerHTML=`<span style="background:${colorOf(i)}">${nameOf(i)}</span>`;
     k.addEventListener('pointerdown',e=>{e.preventDefault(); tap(i)});
     ['pointerup','pointerleave','pointercancel'].forEach(ev=>k.addEventListener(ev,()=>k.classList.remove('down')));
-    p.appendChild(k); keys.push(k);
-  });
+    p.appendChild(k); keys[i]=k;
+  }
   // phím đen chỉ để bé quen mặt đàn
-  [1,2,4,5,6].forEach(i=>{
+  for(let x=1;x<total;x++){
+    if(![1,2,4,5,6].includes(x%7)) continue;
     const b=document.createElement('div'); b.className='b';
-    b.style.left=`calc(${i*12.5}% - 3.5%)`; p.appendChild(b);
-  });
-})();
+    b.style.width=56/total+'%'; b.style.left=`calc(${x*100/total}% - ${28/total}%)`; p.appendChild(b);
+  }
+}
 function tap(i){
   keys[i].classList.add('down');
-  tone(FREQ[i]);
+  tone(freqOf(i));
   deafUntil=performance.now()+700; // để micro không nghe lại tiếng của chính máy
   press(i);
 }
 
 /* ---------- Bài học ---------- */
-let cur=0,pos=0,miss=0,finished=false;
+let cur=0,pos=0,miss=0,finished=false,hit=new Set();
 function start(i){
-  audio(); stopDemo(); cur=i; pos=0; miss=0; finished=false;
+  audio(); stopDemo(); cur=i; pos=0; miss=0; finished=false; hit.clear();
+  const two=!!LESSONS[i].two; if(two) stopMic();
+  $('play').classList.toggle('two',two); buildPiano(two);
   $('done').classList.remove('on'); show('play');
-  say(`Bấm phím đang sáng: ${NAMES[LESSONS[i].notes[0].n]}`);
+  say(`Bấm phím đang sáng, ${ask(LESSONS[i].notes[0])}`);
   render(); light();
 }
 function say(t){$('text').textContent=t}
 function jump(){const m=$('mascot'); m.classList.remove('jump'); void m.offsetWidth; m.classList.add('jump')}
 function light(at=pos){
-  const n=LESSONS[cur].notes[at];
-  keys.forEach((k,i)=>{k.classList.toggle('go',!!n&&n.n===i); k.classList.remove('no')});
+  const nt=LESSONS[cur].notes[at], on=nt?need(nt):[];
+  for(const n in keys){ keys[n].classList.toggle('go',on.includes(+n)&&!(at===pos&&hit.has(+n))); keys[n].classList.remove('no') }
 }
 function press(i){
   if(!$('play').classList.contains('on')||finished||demoTimer) return;
-  const notes=LESSONS[cur].notes;
-  if(i===notes[pos].n){
-    pos++; jump();
+  const notes=LESSONS[cur].notes, req=need(notes[pos]);
+  if(req.includes(i)){
+    hit.add(i); jump();
+    if(!req.every(n=>hit.has(n))){ light(); return } // còn chờ tay kia
+    hit.clear(); pos++;
     if(pos===notes.length) return win();
-    say(pos%6===0?['Giỏi quá! 🎉','Hay lắm! 👏','Tuyệt vời! 🌟'][pos/6%3]:`Bấm ${NAMES[notes[pos].n]}`);
+    say(pos%6===0?['Giỏi quá! 🎉','Hay lắm! 👏','Tuyệt vời! 🌟'][pos/6%3]:`Bấm ${ask(notes[pos])}`);
     render(); light();
   }else{
-    miss++; keys[i].classList.add('no'); setTimeout(()=>keys[i].classList.remove('no'),300);
-    say(`Đây là ${NAMES[i]}. Tìm bạn ${NAMES[notes[pos].n]} nhé!`);
+    miss++; keys[i].classList.add('no'); setTimeout(()=>keys[i]&&keys[i].classList.remove('no'),300);
+    say(`Đây là ${nameOf(i)}. Bé tìm ${ask(notes[pos])} nhé!`);
   }
 }
 function win(){
-  finished=true; render(); keys.forEach(k=>k.classList.remove('go'));
+  finished=true; render(); Object.values(keys).forEach(k=>k.classList.remove('go'));
   const rate=miss/LESSONS[cur].notes.length, s=rate<=.1?3:rate<=.35?2:1;
   stars[cur]=Math.max(stars[cur]||0,s);
   try{localStorage.setItem('dcx-stars',JSON.stringify(stars))}catch(e){}
@@ -225,25 +275,36 @@ function win(){
 
 /* ---------- Khuông nhạc ---------- */
 function render(at=pos){
-  const svg=$('staff'), W=svg.clientWidth||600, H=svg.clientHeight||160;
-  const gap=Math.min(H/9,26), bottom=H/2+gap*1.2, fs=Math.max(14,gap*.95); // dòng kẻ dưới cùng (nốt Mi)
-  const y=n=>bottom-(n-2)*gap/2, step=Math.max(gap*3,56), x0=Math.min(W*.28,170);
+  const svg=$('staff'), W=svg.clientWidth||600, H=svg.clientHeight||160, two=LESSONS[cur].two;
+  const gap=two?Math.min(H/16,22):Math.min(H/9,26);
+  const top=two?(H-gap*16)/2:0;
+  const bottom=two?top+gap*5:H/2+gap*1.2, low=top+gap*13.5; // dòng kẻ dưới của khóa Son và khóa Pha
+  const fs=Math.max(two?11:14,gap*(two?1.2:.95));
+  const step=Math.max(gap*3,two?48:56), x0=Math.min(W*.28,170);
   let out='';
-  for(let i=0;i<5;i++) out+=`<line x1="0" x2="${W}" y1="${bottom-i*gap}" y2="${bottom-i*gap}" stroke="#9aa" stroke-width="1.5"/>`;
+  for(const base of two?[bottom,low]:[bottom])
+    for(let i=0;i<5;i++) out+=`<line x1="0" x2="${W}" y1="${base-i*gap}" y2="${base-i*gap}" stroke="#9aa" stroke-width="1.5"/>`;
   out+=`<text x="8" y="${bottom}" font-size="${gap*5.2}" fill="#345">𝄞</text>`;
-  out+=`<rect x="${x0-step*.4}" y="4" width="${step*.8}" height="${H-8}" rx="14" fill="#ffd43b" opacity=".35"/>`;
+  if(two) out+=`<text x="8" y="${low-gap*.4}" font-size="${gap*4}" fill="#345">𝄢</text>`;
+  out+=`<rect x="${x0-step*.4}" y="2" width="${step*.8}" height="${H-4}" rx="14" fill="#ffd43b" opacity=".35"/>`;
+  const draw=(x,n,hollow)=>{
+    const left=n<0, cy=left?low-(n+10)*gap/2:bottom-(n-2)*gap/2;
+    const r=gap*.82, col=colorOf(n), up=left?n<-6:n<6, sx=up?x+r-1.5:x-r+1.5;
+    if(n===0) out+=`<line x1="${x-r*1.6}" x2="${x+r*1.6}" y1="${cy}" y2="${cy}" stroke="#667" stroke-width="2"/>`;
+    out+=`<line x1="${sx}" x2="${sx}" y1="${cy}" y2="${cy+(up?-1:1)*gap*3}" stroke="${col}" stroke-width="${two?2:3}"/>`;
+    out+=`<ellipse cx="${x}" cy="${cy}" rx="${r}" ry="${r*.8}" fill="${hollow?'#fffdf4':col}" stroke="${col}" stroke-width="${two?2:3}"/>`;
+    const ty=left?low+gap*.6+fs:Math.min(H-5,bottom+gap*1.8+fs);
+    out+=`<text x="${x}" y="${ty}" text-anchor="middle" font-size="${fs}" font-weight="900" fill="${col}">${nameOf(n)}</text>`;
+  };
   let x=x0-at*step;
   LESSONS[cur].notes.forEach((nt,i)=>{
-    const extra=(nt.len-1)*step*.45;
     if(x>x0-step*1.2&&x<W+step){
-      const cy=y(nt.n), r=gap*.82, col=COLORS[nt.n], up=nt.n<6, sx=up?x+r-1.5:x-r+1.5;
       out+=`<g opacity="${i<at?.25:1}">`;
-      if(nt.n===0) out+=`<line x1="${x-r*1.6}" x2="${x+r*1.6}" y1="${cy}" y2="${cy}" stroke="#667" stroke-width="2"/>`;
-      if(nt.len<4) out+=`<line x1="${sx}" x2="${sx}" y1="${cy}" y2="${cy+(up?-1:1)*gap*3}" stroke="${col}" stroke-width="3"/>`;
-      out+=`<ellipse cx="${x}" cy="${cy}" rx="${r}" ry="${r*.8}" fill="${nt.len>1?'#fffdf4':col}" stroke="${col}" stroke-width="3"/>`;
-      out+=`<text x="${x}" y="${Math.min(H-5,bottom+gap*1.8+fs)}" text-anchor="middle" font-size="${fs}" font-weight="900" fill="${col}">${NAMES[nt.n]}</text></g>`;
+      draw(x,nt.n,nt.len>1);
+      if(nt.bass!==undefined) draw(x,nt.bass,nt.blen>1);
+      out+='</g>';
     }
-    x+=step+extra+(nt.gap?step*.35:0);
+    x+=step+(nt.len-1)*step*.45+(nt.gap?step*.35:0);
   });
   svg.innerHTML=out;
 }
@@ -256,9 +317,9 @@ function playDemo(){
   const notes=LESSONS[cur].notes; let i=0;
   $('demo').textContent='⏹ Dừng'; say('Bé nghe nhé…');
   (function next(){
-    if(i>=notes.length){ stopDemo(); finished=false; pos=0; miss=0; render(); light(); say('Giờ đến lượt bé!'); deafUntil=performance.now()+800; return }
+    if(i>=notes.length){ stopDemo(); finished=false; pos=0; miss=0; hit.clear(); render(); light(); say('Giờ đến lượt bé!'); deafUntil=performance.now()+800; return }
     const nt=notes[i], beat=fast?380:620, d=beat*nt.len+(nt.gap?beat*.4:0);
-    render(i); light(i); tone(FREQ[nt.n],d/1000*.95); i++;
+    render(i); light(i); tone(freqOf(nt.n),d/1000*.95); if(nt.bass!==undefined) tone(freqOf(nt.bass),beat*nt.blen/1000,.22); i++;
     demoTimer=setTimeout(next,d);
   })();
 }
@@ -324,7 +385,7 @@ function stopMic(){
 }
 $('mic').onclick=()=>{ if(stream){stopMic(); say('Bấm phím trên màn hình nhé!')} else startMic() };
 
-$('back').onclick=$('d-home').onclick=home;
+$('back').onclick=$('d-home').onclick=$('r-home').onclick=home;
 $('again').onclick=$('d-again').onclick=()=>start(cur);
 $('d-next').onclick=()=>start(cur+1);
 home();
